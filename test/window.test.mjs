@@ -58,6 +58,7 @@ test('первая задача, пузыри, варианты', async t => {
 
 test('связи, цвет, картинки, отмена', async t => {
   const p = await page({ ms: 20, seed: M(), calm: true, profile: profile('b') }), { b } = p; t.after(() => p.end()); await p.still();
+  assert.equal(await b.js("document.querySelector('[data-kind=open]').offsetWidth"), 456, 'открытый блок широкий и без движения');
   await t.test('«Не туда»: всё после выбранного становится опытом, из него растёт новое', async () => {
     await b.click(p.port_('wrong')); await p.still(); assert.equal(await b.js('document.body.dataset.mode'), 'cut'); assert.equal(await b.js("document.querySelectorAll('.pick').length"), 4);
     await b.click(p.node('Построить скворечник')); await until(() => b.js("document.activeElement.closest('.node')?.dataset.kind === 'draft'")); await sleep(500); await b.type('Делаю кормушку'); await b.click(away); await p.still();

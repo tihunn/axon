@@ -36,7 +36,7 @@ async function centre(a, done) {
   const S0 = SCENE, target = () => { const r = press.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
   let home = target(); const mid = [innerWidth / 2, innerHeight / 2];
   const spark = (x, y, v, up, n) => { for (let i = 0; i < n; i++) { const th = Math.random() * Math.PI * 2, s = v * (0.35 + Math.random()); sparks.push({ x, y, vx: Math.cos(th) * s, vy: Math.sin(th) * s - up, age: 0, life: 0.55 + Math.random() * 0.95, r: 4.5 + Math.random() ** 2 * 8, seed: Math.random() }); } };
-  const land = () => { if (landed) return; landed = true; home = target(); stops.splice(0).forEach(f => f(60)); play('land'); play('sparks', { vol: 0.8 }); if (!quiet) { spark(home[0], home[1], 330, 130, S0.burst); slab.classList.add('hit'); } slab.classList.add('told'); hold = setTimeout(close, S0.hold); };
+  const land = () => { if (landed) return; landed = true; slab.style.setProperty('--on', 1); home = target(); stops.splice(0).forEach(f => f(60)); play('land'); play('sparks', { vol: 0.8 }); if (!quiet) { spark(home[0], home[1], 330, 130, S0.burst); slab.classList.add('hit'); } slab.classList.add('told'); hold = setTimeout(close, S0.hold); };
   const close = () => { if (over) return; over = true; clearTimeout(hold); stops.forEach(f => f(80)); box.classList.add('gone'); setTimeout(() => { cancelAnimationFrame(raf); removeEventListener('resize', size); m.end(); box.remove(); done(); }, 260); };
   const click = () => { const t = performance.now() - t0 + shift; if (!landed) { shift += S0.fall - t; land(); } else close(); };            // первый щелчок досматривает за тебя, второй убирает
   now.click = click;

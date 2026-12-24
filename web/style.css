@@ -114,7 +114,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 [data-side="left"] { --side: -1; } [data-side="left"] .open { grid-template-columns: 104px minmax(0, 1fr); } [data-side="left"] .open .body { grid-column: 2; padding: 18px 20px 12px 4px; } [data-side="left"] .port { left: 0; }
 [data-side="left"] .names { right: auto; left: 27px; text-align: left; } [data-side="left"] .names span { right: auto; left: 0; }
 
-@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: 0s !important; transition-delay: 0s !important; } }   /* не .01ms: иначе замер ширины сразу после правки видит старое число */
 
 /* ---- выбор на карте: связать, начать заново ---- */
 #hint { position: fixed; left: 50%; top: 14px; translate: -50% 0; display: flex; gap: 6px 14px; align-items: baseline; flex-wrap: wrap; justify-content: center; max-width: min(720px, 80vw); padding: 10px 16px; background: #2d2d2d; border-radius: 12px; box-shadow: 0 8px 30px #0007; visibility: hidden; opacity: 0; transition: opacity .18s; z-index: 12; } #hint.on { visibility: visible; opacity: 1; } #hint span { color: var(--soft); } #hint button { font-weight: 600; } #hint button:hover { text-decoration: underline; text-underline-offset: 3px; }
