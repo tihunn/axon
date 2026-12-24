@@ -79,12 +79,21 @@ function acted() { const d = dayOf(); if (!store.awards.days.includes(d)) { stor
 const agentDir = path.join(dir, 'agent');                              // пустая папка: агенту нечего здесь читать
 fs.mkdirSync(agentDir, { recursive: true });
 const apiConf = () => { const a = conf('agent'); return { url: a.apiUrl, kind: a.apiKind, model: a.apiModel, key: keys.get(a.apiUrl) }; };
-const ALL = FAKE ? { fake: new (await import(pathToFileURL(FAKE).href)).default() } : { codex: new Codex(agentDir), claude: new Claude(agentDir), cli: new Cli(agentDir, () => conf('agent').command), api: new Api(apiConf) };
+const ALL = FAKE ? { fake: new (await import(pathToFileURL(FAKE).href)).default() } : { claude: new Claude(agentDir), codex: new Codex(agentDir), cli: new Cli(agentDir, () => conf('agent').command), api: new Api(apiConf) };
 const health = {}; let agent = null, checking = false, again = false, logging = null, checkedAt = 0;
 const agentView = () => ({ use: conf('agent').use, now: agent?.name || null, title: agent?.title || null, checking, logging: logging?.name || null, saving: asks.saving,
   limits: agent?.limits ? { hour: agent.limits.primary?.usedPercent ?? null, week: agent.limits.secondary?.usedPercent ?? null } : null,
   all: Object.fromEntries(Object.entries(ALL).map(([k, a]) => [k, { title: a.title, canLogin: a.canLogin, ...health[k] }])), hasKey: keys.has(conf('agent').apiUrl), models: ALL.api?.models || [], presets: PRESETS });
 const sendAgent = () => send({ type: 'agent', agent: agentView() });
+/** Claude первым: он отвечает вдвое быстрее Codex. У кого кончился лимит, тот отдыхает, и просьба уходит следующему. */
+const tired = new Map();
+function choose() {
+  const use = conf('agent').use, order = FAKE ? Object.keys(ALL) : use === 'auto' ? ['claude', 'codex', 'api', 'cli'] : [use], ok = order.filter(k => health[k]?.ok).map(k => ALL[k]), was = agent;
+  for (const [a, till] of tired) if (till < Date.now()) tired.delete(a);
+  agent = ok.find(a => !tired.has(a)) || ok[0] || null; sendAgent();
+  if (agent && agent !== was) { agent.warm?.(); if (opened.id) prepareSoon(opened.id); }
+  return agent;
+}
 /** Кто сейчас готов работать. Проверка, которая не успела, ничего не меняет: молчание — ещё не «нет». */
 async function check() {
   if (checking) { again = true; return; }
@@ -92,10 +101,7 @@ async function check() {
   const a = conf('agent');
   if (a.apiUrl) await keys.load(a.apiUrl);
   await Promise.all(Object.entries(ALL).map(async ([k, e]) => { const h = await e.ready().catch(x => ({ ok: false, why: x.message })); if (!h.slow || !health[k]) health[k] = h; }));
-  const order = FAKE ? ['fake'] : a.use === 'auto' ? ['codex', 'claude', 'api', 'cli'] : [a.use], was = agent;
-  agent = order.map(k => health[k]?.ok && ALL[k]).find(Boolean) || null;
-  checking = false; checkedAt = Date.now(); sendAgent();
-  if (agent && agent !== was) { agent.warm?.(); if (opened.id) prepareSoon(opened.id); }
+  checking = false; checkedAt = Date.now(); choose();
   if (again) { again = false; return check(); }
 }
 for (const a of Object.values(ALL)) a.onLimits = () => { if (a === agent) sendAgent(); };
@@ -122,7 +128,8 @@ function login(name) {
 }
 
 const asks = new Asks({
-  store, agent: () => agent, show: id => send({ type: 'ghosts', map: store.map.id, ...asks.view(id) }),
+  store, agent: () => (tired.size && [...tired.values()].some(t => t < Date.now()) ? choose() : agent), show: id => send({ type: 'ghosts', map: store.map.id, ...asks.view(id) }),
+  failed: (a, e) => { tired.set(a, Date.now() + (e.code === 'limit' ? 20 : 2) * 60e3); return choose() === a ? null : agent; },
   change: (id, set) => { store.mark('form:' + id); M.edit(store.map, id, set); touch([id]); },
 });
 

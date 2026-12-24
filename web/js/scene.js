@@ -71,7 +71,7 @@ export function sync({ still = false } = {}) {
     const kind = kindOf(n), sign = signOf(n, kind);
     if (sign !== n.sign) { fill(n, kind); n.sign = sign; n.kind = kind; redo.push(n); }
     const b = n.type === 'block' && get(n.id);
-    if (b) { const c = n.el.classList; c.toggle('here', S.map.last === b.id); c.toggle('ended', kind !== 'open' && !b.cut && S.tree.closed(b.id) && b.mark !== 'done'); c.toggle('cut', !!b.cut); c.toggle('root', !b.parent || !get(b.parent)); c.toggle('forming', view.forming.has(b.id)); }
+    if (b) { const c = n.el.classList; c.toggle('here', (view.open || S.map.last) === b.id); c.toggle('ended', kind !== 'open' && !b.cut && S.tree.closed(b.id) && b.mark !== 'done'); c.toggle('cut', !!b.cut); c.toggle('root', !b.parent || !get(b.parent)); c.toggle('forming', view.forming.has(b.id)); }
   }
   for (const n of redo) { const s = sizeOf(n, n.kind); n.tw = s.w; n.th = s.h; }
 

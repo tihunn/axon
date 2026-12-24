@@ -28,13 +28,13 @@ function maps() {
   return group('maps', 'Карты', ...list, el('button.wide', { onclick: () => tell('mapnew', { name: `Карта ${S.maps.length + 1}` }) }, icon('plus', 16), 'Новая карта'));
 }
 // ---------------------------------------------------------------- агент
-const WHO = { auto: 'Сам выберет', codex: 'Codex', claude: 'Claude', api: 'По ключу', cli: 'Своя команда' };
+const WHO = { auto: 'Сам выберет', claude: 'Claude', codex: 'Codex', api: 'По ключу', cli: 'Своя команда' };
 let keyOpen = false;
 function agent() {
   const a = S.agent || { all: {} }, c = S.settings.agent, h = a.all[c.use];
   const state = a.logging ? 'Жду, пока закончишь вход в открывшемся окне' : a.checking && !a.now ? 'Проверяю…' : a.now ? `Работает: ${a.title}` : 'Агент не подключён. Варианты пока берутся из готового набора';
   const kids = [el('p.state' + (a.now ? '.ok' : ''), {}, state), el('div.seg.wrap', { role: 'radiogroup', 'aria-label': 'Кто помогает' }, ...Object.entries(WHO).map(([k, n]) => el('button', { role: 'radio', 'aria-checked': String(c.use === k), onclick: () => { setting({ agent: { use: k } }); draw(); } }, n)))];
-  const who = c.use === 'auto' ? ['codex', 'claude'] : ['codex', 'claude'].includes(c.use) ? [c.use] : [];
+  const who = c.use === 'auto' ? ['claude', 'codex'] : ['codex', 'claude'].includes(c.use) ? [c.use] : [];
   for (const k of who) { const x = a.all[k]; if (x) kids.push(el('div.line', {}, el('span', {}, x.title, el('small', {}, x.ok ? 'подключён' : x.why || 'не найден')), !x.ok && x.found && x.canLogin && el('button.do', { disabled: a.logging === k, onclick: () => api('login', { name: k }).catch(say) }, a.logging === k ? 'Жду…' : 'Войти'))); }
   if (c.use === 'cli') kids.push(el('label.stack', {}, 'Команда. Просьба приходит ей на вход, ответ читается с выхода', el('input', { type: 'text', value: c.command, placeholder: 'gemini -p', spellcheck: false, onchange: e => setting({ agent: { command: e.target.value.trim() } }) })), h && !h.ok && el('p.dim', {}, h.why));
   if (c.use === 'api') {
@@ -47,7 +47,7 @@ function agent() {
       h && !h.ok && h.why && el('p.dim', {}, h.why));
   }
   if (c.use === 'claude' || (c.use === 'auto' && a.now === 'claude')) kids.push(el('label.stack', {}, 'Модель Claude', el('input', { type: 'text', value: c.claudeModel, spellcheck: false, onchange: e => setting({ agent: { claudeModel: e.target.value.trim() } }) })));
-  kids.push(row('Готовить варианты заранее', flip('agent', 'prepare'), 'Кубик отвечает сразу. Тратит подписку, даже если не нажать'),
+  kids.push(row('Готовить варианты заранее', flip('agent', 'prepare'), 'Кубик отвечает сразу. Когда подписки осталось меньше половины, перестаёт'),
     el('label.stack', {}, 'Папка проекта с git: агент увидит последние записи', el('input', { type: 'text', value: S.map.project || '', placeholder: 'D:\\проект', spellcheck: false, onchange: e => api('project', { path: e.target.value }).catch(x => { say(x); e.target.value = S.map.project || ''; }) })),
     el('button.wide', { onclick: () => api('check').catch(say) }, icon('refresh', 16), a.checking ? 'Проверяю…' : 'Проверить снова'));
   return group('agent', 'Агент', ...kids);

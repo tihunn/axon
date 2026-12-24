@@ -12,6 +12,8 @@ import { Store } from '../lib/store.mjs';
 import { Asks, lines, mapText, parse } from '../lib/asks.mjs';
 import { Rest } from '../lib/rest.mjs';
 import { safeUrl } from '../lib/agents/api.mjs';
+import { Claude } from '../lib/agents/claude.mjs';
+import { convert } from '../tools/import-v1.mjs';
 import Fake from './fake.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'axon-t-'));
@@ -172,4 +174,22 @@ test('перерывы: свёрнутая карта и пауза остана
 test('ключ не уйдёт открытым текстом в интернет', () => {
   for (const u of ['https://api.openai.com/v1', 'http://127.0.0.1:11434/v1', 'http://192.168.0.5:1234/v1', 'http://10.0.0.2/v1']) assert.ok(safeUrl(u), u);
   for (const u of ['http://api.openai.com/v1', 'ftp://x', 'пусто', 'http://127.0.0.1.evil.com/v1', 'http://localhost.evil.com/']) assert.ok(!safeUrl(u), u);
+});
+test('лимит у агента: просьба уходит другому, а заранее ничего не готовится', async () => {
+  const { asks, store, m, end } = asker(), a = M.add(m, { text: 'Построить скворечник' }), one = { run: async () => { throw Object.assign(new Error('Лимит'), { code: 'limit' }); } }, two = new Fake(); let now = one, asked = 0;
+  asks.agent = () => now; asks.failed = () => { asked++; return (now = two); };
+  asks.ways(a.id); await until(() => !asks.view(a.id).busy); assert.equal(asks.view(a.id).list.length, 3); assert.equal(asks.view(a.id).err, ''); assert.equal(asked, 1);
+  now = one; asks.failed = () => null; asks.ways(a.id); await until(() => !asks.view(a.id).busy); assert.equal(asks.view(a.id).err, 'Лимит');
+  const c = new Claude('.'), at = Date.now() / 1000 + 600; let said = 0; c.onLimits = () => said++; now = c;
+  c.spent({ unifiedWindows: { five_hour: { utilization: 0.38, resetsAt: at }, seven_day: { utilization: 0.11, resetsAt: at } } }); assert.equal(c.limits.primary.usedPercent, 38); assert.equal(said, 1); assert.equal(asks.saving, false);
+  c.spent({ unifiedWindows: { five_hour: { utilization: 0.71, resetsAt: at } } }); assert.equal(asks.saving, true); c.spent({ unifiedWindows: { five_hour: { utilization: 0.71, resetsAt: at - 900 } } }); assert.equal(asks.saving, false); c.spent({}); assert.equal(said, 3);
+  assert.equal(store.settings.agent.reserve, 50); end();
+});
+test('карта первой версии переносится: фраза с условием, исход отдельным блоком, ачивки с нуля', () => {
+  const b = (id, parent, title, more = {}) => ({ id, parent, title, born: 1000 + Number(id.slice(1)), desc: '', done: '', outcome: null, note: '', ms: 0, gone: 0, ...more });
+  const old = { v: 1, last: 'b2', blocks: { b1: b('b1', null, 'Построить скворечник', { done: 'Весной заселились птицы.', desc: 'Из старых досок' }), b2: b('b2', 'b1', 'Сделать крышу', { outcome: 'meh', note: 'Протекает угол', doneAt: 5000 }), b3: b('b3', 'b1', 'Лишнее', { gone: 9 }), b4: b('b4', null, 'Починить велосипед') },
+    links: { l1: { id: 'l1', a: 'b2', b: 'b4', s: 1 }, l2: { id: 'l2', a: 'b1', b: 'b4', s: 0 }, l3: { id: 'l3', a: 'b1', b: 'b2', s: 1 } } };
+  const m = convert(old, 'Старая'), all = Object.values(m.blocks), by = t => all.find(x => x.text.startsWith(t));
+  assert.equal(all.length, 4); assert.equal(by('Построить').text, 'Построить скворечник — весной заселились птицы'); assert.equal(by('Построить').cond, 'весной заселились птицы'); assert.equal(by('Построить').more, 'Из старых досок');
+  assert.equal(by('Протекает').mark, 'bad'); assert.equal(by('Протекает').parent, by('Сделать').id); assert.equal(m.last, by('Сделать').id); assert.equal(Object.keys(m.links).length, 1); assert.equal(m.base.blocks, 4); assert.ok(Object.keys(m.blocks).every(k => /^[a-z0-9]{4,14}$/.test(k)));
 });

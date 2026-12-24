@@ -101,7 +101,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
 /* ---- края окна ---- */
 #way { position: fixed; left: 16px; top: 14px; max-width: calc(100vw - 160px); display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; } #way button { display: inline-flex; gap: 5px; align-items: center; padding: 4px 6px; border-radius: 6px; } #way button:hover:not(:disabled) { background: var(--hover); color: var(--text); } #way button:disabled { color: var(--soft); cursor: default; } #way .mk { height: auto; }
-#corner { position: fixed; right: 12px; top: 10px; display: flex; gap: 2px; } #bar { position: fixed; left: 12px; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 2px; pointer-events: none; } #bar > * { pointer-events: auto; } #bar .gap { flex: 1; pointer-events: none; }
+#corner { position: fixed; right: 12px; top: 10px; display: flex; gap: 2px; } #bar { position: fixed; left: 12px; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 2px; pointer-events: none; } #bar > * { pointer-events: auto; } #bar > :not(.gap, :hover), #corner > :not(:hover, .on) { background-color: color-mix(in srgb, var(--page) 80%, transparent); } #bar .gap { flex: 1; pointer-events: none; }
 .sum { padding: 0 10px; font-size: 13px; color: var(--dim); }
 .new, .clock { display: inline-flex; gap: 7px; align-items: center; height: 32px; padding: 0 11px 0 8px; border-radius: var(--r2); color: var(--dim); font-size: 13px; transition: background-color .16s, color .16s; } .new:hover, .clock:hover { background: var(--hover); color: var(--text); } .clock.off { opacity: .6; }
 .blank .new, .blank #bar .ib { visibility: hidden; }
@@ -161,4 +161,5 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
 /* ---- подсказки ---- */
 #hello { position: fixed; left: 0; top: 0; text-align: center; pointer-events: none; white-space: nowrap; } #hello h1 { font-size: 25px; line-height: 32px; font-weight: 600; letter-spacing: -.012em; } #hello p { margin-top: 6px; color: var(--dim); }
+#why { position: fixed; left: 0; top: 0; width: max-content; max-width: 90vw; text-align: center; pointer-events: none; color: var(--dim); }
 #guide { position: fixed; left: 0; top: 0; display: flex; gap: 6px; align-items: flex-start; width: max-content; max-width: 268px; padding: 9px 6px 11px 14px; background: #e9e4d8; color: #232323; border-radius: 12px; box-shadow: 0 10px 30px #0008; z-index: 8; animation: show .35s; line-height: 1.38; } #guide .ib { --fg: #232323; --bg: #e9e4d8; width: 26px; height: 26px; } #guide .ib:hover { background: #0000001a; } #guide.low { left: 50%; top: auto; bottom: 58px; translate: -50% 0; max-width: 460px; }

@@ -6,8 +6,9 @@ import { nodes, rect } from './scene.js';
 import { cam, toScreen, win } from './camera.js';
 import { dir, view } from './view.js';
 
-const box = el('div#guide', { role: 'note', hidden: true }), head = el('div#hello', { hidden: true }, el('h1', {}, 'Что сделать первым?'), el('p', {}, 'Одна фраза: что сделать и как понять, что готово. Потом Enter.'));
-document.body.append(head, box);
+const box = el('div#guide', { role: 'note', hidden: true }), head = el('div#hello', { hidden: true }, el('h1', {}, 'Что сделать первым?'), el('p', {}, 'Одна фраза: что сделать и как понять, что готово. Потом Enter.')),
+  why = el('p#why', { hidden: true }, 'Сделанное останется на карте, и от него вырастет следующая задача.');
+document.body.append(head, why, box);
 const own = () => view.open && nodes.get('own:' + view.open), kids = () => S.tree.childrenOf(view.open);
 /** where — рядом с чем показать, when — пора ли. Порядок важен: показывается первая подходящая. */
 const STEPS = {
@@ -19,8 +20,8 @@ const done = () => S.settings.guide.done, finish = k => { if (S.settings && !don
 let now = null, timer = 0;
 function update() {
   if (!S.settings) return;
-  const blank = !S.tree.size && nodes.get('own:'); head.hidden = !blank;
-  if (blank) { const r = rect(blank), [x, y] = toScreen(r.cx, r.t); head.style.transform = `translate(${x}px, ${y - 22}px) translate(-50%, -100%)`; }
+  const blank = !S.tree.size && nodes.get('own:'); head.hidden = why.hidden = !blank;
+  if (blank) { const r = rect(blank), [x, y] = toScreen(r.cx, r.t); head.style.transform = `translate(${x}px, ${y - 22}px) translate(-50%, -100%)`; const [x2, y2] = toScreen(r.cx, r.b); why.style.transform = `translate(${x2}px, ${y2 + 18}px) translate(-50%, 0)`; }
   const k = S.settings.guide.on && !view.mode ? Object.keys(STEPS).find(s => !done().includes(s) && STEPS[s].when()) : null;
   if (k !== now) { now = k; box.hidden = true; clearTimeout(timer); if (k) timer = setTimeout(() => { if (now !== k) return; box.replaceChildren(el('span', {}, STEPS[k].text), el('button.ib', { title: 'Понятно', 'aria-label': 'Понятно', onclick: () => { finish(k); update(); } }, icon('x', 14))); box.hidden = false; put(); }, k === 'wheel' ? 1500 : 700); }
   if (now && !box.hidden) put();

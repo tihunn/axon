@@ -6,7 +6,7 @@ import { play } from './sound.js';
 import { FRAMES, Medal, strip } from './medal.js';
 
 /** Все сроки и размеры большой ачивки, миллисекунды и точки. Описание — в docs/ACHIEVEMENTS.md. */
-export const SCENE = { slab: [80, 420], rise: 900, fall: 1220, turns: 3, big: 96, coin: 47, from: 250, title: 1330, text: 1520, rate: 120, burst: 90, gravity: 620, drag: 1.1, hold: 9000 };
+export const SCENE = { slab: [80, 420], rise: 900, fall: 1220, turns: 3, big: 96, coin: 47, from: 250, rate: 120, burst: 90, gravity: 620, drag: 1.1, hold: 9000 };
 const queue = []; let now = null, typed = 0;
 addEventListener('keydown', () => { typed = Date.now(); }, true);
 on('got', a => { if (!S.settings) return; const big = a.tier === 3 && S.settings.award.center; if (!big && !S.settings.award.corner) return; queue.push(a); pump(); });

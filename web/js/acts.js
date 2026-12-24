@@ -19,7 +19,7 @@ const settle = ms => new Promise(r => setTimeout(r, calm() ? 0 : ms));
 export function show(id, extra = true) {
   const n = node(id); if (!n) return;
   const r = rect(n, true), d = dir(), room = extra ? GAP.x + W.closed + 20 : 0;
-  if (extra && win.w > 980) d > 0 ? (r.r += room) : (r.l -= room);
+  if (extra && win.w > 640) d > 0 ? (r.r += room) : (r.l -= room);
   const o = extra && node('own:' + id), q = o && rect(o, true), t = o && Math.min(r.t, q.t), b = o && Math.max(r.b, q.b);
   if (o && (b - t) * Math.min(1, aimed().z) < win.h - 150) { r.t = t; r.b = b; }              // поле «дальше» тоже должно быть видно, если влезает
   reveal(r, { zoom: true });
@@ -33,7 +33,7 @@ export function open(id, { more = false } = {}) {
   if (view.open === id) { if (more && !view.more) toggleMore(); return; }
   view.open = id; view.more = more; S.map.last = id; tell('open', { id }); sync(); show(id); emit('opened', id);
 }
-export function close() { if (!view.open) return; commitAll(); D.flush(); view.open = null; view.more = false; tell('open', { id: null }); sync(); emit('closed'); }
+export function close() { if (!view.open) return; commitAll(); D.flush(); S.map.last = view.open; view.open = null; view.more = false; tell('open', { id: null }); sync(); emit('closed'); }
 function toggleMore() { view.more = !view.more; sync(); const n = node(view.open); if (view.more && n?.fm) { focus(n.fm); n.fm.ta.setSelectionRange(1e6, 1e6); } }
 /** Вернуться к пустому пузырю и дописать. */
 function write(id) { const b = get(id); if (b.parent && view.open !== b.parent) { view.open = b.parent; view.more = false; S.map.last = b.parent; tell('open', { id: b.parent }); } view.drafts.set(id, { raw: '' }); sync(); show(id, false); focus(node(id)?.f); }
