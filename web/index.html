@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аксон</title>
+<link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
+<link rel="manifest" href="app.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <div id="regions"></div>
+  <canvas id="gl"></canvas>
+  <div id="world" data-lod="0"></div>
+</main>
+<nav id="way" aria-label="Цепочка"></nav>
+<div id="hint" role="status"></div>
+<div id="corner"></div>
+<div id="bar"></div>
+<div id="notes" role="status" aria-live="polite"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
