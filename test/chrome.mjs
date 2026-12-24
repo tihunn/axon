@@ -1,6 +1,7 @@
 // Управляет отдельным Chrome без окна: временный профиль, свой сервер, ненастоящий агент, временная карта.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,10 +10,19 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 const EXE = ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe'].find(f => fs.existsSync(f));
 
+/** Порт просим у системы: случайный может оказаться занятым или из тех, куда браузеры не ходят. */
+const BLOCKED = new Set([6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080]);
+export const freePort = () => new Promise((res, rej) => { const s = net.createServer(); s.on('error', rej); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => (BLOCKED.has(port) ? freePort().then(res, rej) : res(port))); }); });
+
 export async function server({ port, data, ms = 5, env = {} }) {
-  const p = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { env: { ...process.env, AXON_DATA: data, AXON_PORT: String(port), AXON_ALONE: '20000', AXON_FAKE: path.join(here, 'fake.mjs'), AXON_FAKE_MS: String(ms), ...env }, stdio: 'ignore' });
-  for (let i = 0; i < 100; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/api/ping`)).ok) break; } catch { await sleep(50); } }
-  return { stop: () => new Promise(r => { p.on('exit', r); p.kill(); }) };
+  const p = spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { env: { ...process.env, AXON_DATA: data, AXON_PORT: String(port), AXON_ALONE: '20000', AXON_FAKE: path.join(here, 'fake.mjs'), AXON_FAKE_MS: String(ms), ...env }, stdio: ['ignore', 'ignore', 'pipe'] });
+  let said = '', code = null; p.stderr.on('data', d => { said += d; }); p.on('exit', (c, sig) => { code = sig || String(c); });
+  for (const t = Date.now(); ;) {
+    try { if ((await fetch(`http://127.0.0.1:${port}/api/ping`)).ok) break; } catch { /* ещё не поднялся */ }
+    if (code !== null || Date.now() - t > 15000) throw new Error(`сервер не поднялся на ${port}: выход ${code}, за ${Date.now() - t} мс. ${said}`);
+    await sleep(50);
+  }
+  return { said: () => said, stop: () => new Promise(r => { if (code !== null) return r(); p.on('exit', r); p.kill(); }) };
 }
 
 /** profile — своя папка профиля: в ней остаются собранные шейдеры, как у обычного Chrome. */

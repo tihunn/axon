@@ -7,7 +7,7 @@
 
 ## Запуск
 
-Нужны Windows, [Node.js](https://nodejs.org) 22 или новее и Chrome или Edge.
+Нужны Windows, [Node.js](https://nodejs.org) 22 или новее (проверено на 26) и Chrome или Edge.
 
 Дважды щёлкни `Axon.bat`. Карты лягут в «Документы\Axon».
 
@@ -16,6 +16,8 @@
 ```powershell
 powershell -ExecutionPolicy Bypass -File start.ps1 -Data "D:\мои карты" -Shortcut "$HOME\Desktop"
 ```
+
+На панель задач закрепляй ярлык, а не открытое окно: само окно карту не запустит.
 
 ## Как пользоваться
 

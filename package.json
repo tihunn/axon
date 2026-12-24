@@ -6,7 +6,7 @@
   "description": "Карта дел: блок — одна фраза, от неё тянутся нити к тому, что вышло",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test test/"
+    "test": "node --test test/logic.test.mjs test/server.test.mjs test/window.test.mjs"
   },
   "engines": { "node": ">=22" }
 }

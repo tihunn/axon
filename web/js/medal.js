@@ -38,7 +38,7 @@ void main(){ float x=length(vec2(max(0.,abs(uv.x)-C.w)/(1.-C.w),uv.y)), core=exp
 
 export class Medal {
   constructor(canvas) {
-    this.cv = canvas; const gl = this.gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true }); if (!gl) return;
+    this.cv = canvas; const as = { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true }, gl = this.gl = canvas.getContext('webgl2', as) || canvas.getContext('webgl', as); if (!gl) return;
     this.fast = gl.getExtension('KHR_parallel_shader_compile');
     const make = f => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, QUAD], [gl.FRAGMENT_SHADER, f]]) { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); } gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p); return { p, u: {} }; };
     this.coinP = make(COIN); this.sparkP = make(SPARK); this.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0);
@@ -59,6 +59,15 @@ export class Medal {
   icon(name) {
     const gl = this.gl; if (!gl) return; const c = new OffscreenCanvas(256, 256), x = c.getContext('2d'); x.filter = 'blur(1.6px)'; x.translate(128, 128); x.scale(8.1, 8.1); x.translate(-12, -12); x.lineWidth = 2.3; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#fff'; x.stroke(new Path2D(path(name)));
     gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  }
+  /** Первый рисунок стоит видеокарте полсекунды, и монета в это время замирала бы на лету. Рисуем её и искру заранее и ждём, не останавливая окно. */
+  async warm(between = () => {}) {
+    const gl = this.gl; this.coin(60, 60, 50, 1, 0.2); this.sparks([{ x: 60, y: 60, vx: 40, vy: 40, age: 0.1, life: 1, r: 8, seed: 0.5 }]);
+    await between(); if (!gl) return;
+    const done = gl.fenceSync?.(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    if (done) { for (let i = 0; i < 120 && !gl.isContextLost() && gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED; i++) await new Promise(r => setTimeout(r, 25)); gl.deleteSync(done); }
+    else gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    this.clear();
   }
   clear() { this.gl?.clear(this.gl.COLOR_BUFFER_BIT); }
   coin(x, y, r, turn, tilt = 0, shine = 9, flash = 0) {

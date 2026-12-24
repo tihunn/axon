@@ -33,7 +33,7 @@ addEventListener('pointermove', e => {
   if (!drag) { if (e.target.closest?.('#stage')) heat(e.target.closest('.node') || view.mode ? null : linkAt(e.clientX, e.clientY)); return; }
   if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 5) return;
   if (!drag.moved) { drag.moved = true; stage.setPointerCapture(drag.id); document.body.classList.add('grab'); getSelection()?.removeAllRanges(); }
-  pan(e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; kick();
+  Acts.free(); pan(e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; kick();
 });
 const drop = e => {
   const d = drag; drag = null; if (!d) return; document.body.classList.remove('grab');
@@ -48,7 +48,7 @@ addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
 stage.addEventListener('dblclick', e => { if (!e.target.closest('.node') && !view.mode) Acts.branch(); });
 stage.addEventListener('wheel', e => {
   const t = e.target.closest('textarea, .scroll'); if (t && !e.ctrlKey && t.scrollHeight > t.clientHeight + 1) return;
-  e.preventDefault(); const d = e.deltaY * (e.deltaMode ? 24 : 1); zoomAt(e.clientX, e.clientY, Math.exp(-Math.max(-160, Math.min(160, d)) * (e.ctrlKey ? 0.009 : 0.0021))); kick();
+  e.preventDefault(); Acts.free(); const d = e.deltaY * (e.deltaMode ? 24 : 1); zoomAt(e.clientX, e.clientY, Math.exp(-Math.max(-160, Math.min(160, d)) * (e.ctrlKey ? 0.009 : 0.0021))); kick();
 }, { passive: false });
 stage.addEventListener('auxclick', e => e.preventDefault());
 
@@ -104,7 +104,9 @@ function warm() {
   document.body.append(w); requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => w.remove(), 120)));
 }
 warm();
-await load().catch(() => emit('note', { text: 'Карта не отвечает', bad: true }));
+for (let k = 0; ; k++) {                                                // без карты показывать нечего: спрашиваем, пока не ответит
+  try { await load(); if (k) emit('online'); break; } catch (e) { if (!k) { console.warn(e); emit('offline'); } await new Promise(r => setTimeout(r, 600)); }
+}
 listen();
 document.body.classList.add('ready');
 Object.assign(window, { axon: { S, view, nodes, cam, win, Scene, Acts, Awards } });     // для проверок и для любопытных

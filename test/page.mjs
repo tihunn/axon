@@ -3,14 +3,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { browser, server, sleep } from './chrome.mjs';
+import { browser, freePort, server, sleep } from './chrome.mjs';
 
 /** Профиль Chrome между запусками остаётся: в нём собранные шейдеры, без них каждая проверка ждёт лишние секунды. */
 export const profile = name => path.join(path.dirname(fileURLToPath(import.meta.url)), '.chrome', name);
 
 export { sleep };
 export async function page({ w = 1600, h = 900, ms = 5, env = {}, seed, profile, calm = false } = {}) {
-  const port = 5600 + Math.floor(Math.random() * 3000), data = fs.mkdtempSync(path.join(os.tmpdir(), 'axon-data-')), url = `http://127.0.0.1:${port}/`;
+  const port = await freePort(), data = fs.mkdtempSync(path.join(os.tmpdir(), 'axon-data-')), url = `http://127.0.0.1:${port}/`;
   if (seed) { fs.mkdirSync(path.join(data, 'maps'), { recursive: true }); fs.writeFileSync(path.join(data, 'maps', seed.id + '.json'), JSON.stringify(seed)); }
   let [s, b] = await Promise.all([server({ port, data, ms, env }), browser({ w, h, profile })]);
   if (calm) await b.cmd('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });

@@ -32,7 +32,7 @@ function takeMap(m) {
 }
 export async function load() {
   await flush();
-  const s = await (await fetch('api/state')).json(), other = s.map.id !== S.map.id;
+  const s = await (await fetch('api/state', { signal: AbortSignal.timeout(8e3) })).json(), other = s.map.id !== S.map.id;
   takeMap(s.map); Object.assign(S, { app: s.app, maps: s.maps, settings: s.settings, agent: s.agent, rest: s.rest });
   if (s.notice) emit('note', { text: s.notice, bad: true });
   emit('map', { other }); emit('settings'); emit('agent'); emit('rest');

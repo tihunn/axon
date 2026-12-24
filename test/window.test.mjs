@@ -6,7 +6,7 @@ import { page, profile, sleep } from './page.mjs';
 const PIC = `(async()=>{const c=document.createElement('canvas');c.width=60;c.height=40;c.getContext('2d').fillRect(0,0,60,40);const f=new File([await new Promise(r=>c.toBlob(r,'image/png'))],'a.png',{type:'image/png'});const d=new DataTransfer();d.items.add(f);document.activeElement.dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}))})()`;
 const blocks = async p => (await p.state()).map.blocks.filter(b => !b.gone), find = async (p, t) => (await blocks(p)).find(b => b.text.includes(t));
 const item = t => `([...document.querySelectorAll('.item, .wide, .do, .note button, #hint button')].find(x=>x.textContent.includes('${t}')))`;
-const own = "document.querySelector('.own textarea')", away = { x: 1500, y: 700 };
+const own = "document.querySelector('.own textarea')", away = { x: 200, y: 640 };
 const until = async (f, ms = 5000) => { const t = Date.now(); for (;;) { const r = await f(); if (r) return r; if (Date.now() - t > ms) throw new Error('не дождался: ' + f); await sleep(60); } };
 
 const M = () => { let t = 1e12; const blocks = {}, add = (id, parent, mark, text) => { blocks[id] = { id, parent, born: ++t, mark, text, cond: '', own: false, more: '', pics: [], bg: null, fg: null, ms: 0, by: 'me' }; };
@@ -15,7 +15,12 @@ const M = () => { let t = 1e12; const blocks = {}, add = (id, parent, mark, text
 
 describe('окно', { concurrency: 3 }, () => {
 test('первая задача, пузыри, варианты', async t => {
-  const p = await page({ ms: 20, profile: profile('a') }), { b } = p; t.after(() => p.end());
+  const p = await page({ ms: 20, w: 1366, h: 768, profile: profile('a') }), { b } = p; t.after(() => p.end());
+  await t.test('большая ачивка: первый щелчок досматривает, второй убирает, курсор остаётся в поле', async () => {
+    const box = "document.querySelector('.award:not(.prep)')"; await b.js("axon.Awards.show({ key: 'x', tier: 3, icon: 'thread', title: 'Проба', text: 'Проба' })"); await b.until(box);
+    await b.click(away); await b.until(`${box}?.querySelector('.told')`, 700); await sleep(250); assert.equal(await b.js(`!!${box} && !${box}.classList.contains('gone')`), true, 'после первого щелчка она ещё видна');
+    await b.click(away); await b.until(`!${box}`, 1000);
+  });
   await t.test('пустая карта: поле уже ждёт текст, Enter создаёт и открывает блок', async () => {
     assert.equal(await b.js(`document.activeElement === ${own}`), true);
     await b.type('Построить скворечник, чтобы весной заселились птицы'); await b.key('Enter');
@@ -42,6 +47,7 @@ test('первая задача, пузыри, варианты', async t => {
   await t.test('«Застрял»: ходы появляются сами', async () => {
     await b.click(p.port_('stuck')); await sleep(800); await b.type('Не держится петля'); await b.click(away); const x = await until(() => find(p, 'Не держится петля'));
     await until(async () => (await p.state()).map.ghosts.some(g => g.id === x.id && g.list.length === 3));
+    await p.still(); assert.equal(await b.js(`[...axon.nodes.values()].filter(n => n.type === 'ghost' && n.of === '${x.id}').every(n => { const r = n.el.getBoundingClientRect(); return r.left > 0 && r.right < innerWidth && r.top > 0 && r.bottom < innerHeight; })`), true, 'ходы видны на экране');
   });
   await t.test('поле «своё»: Enter и сразу новое поле', async () => {
     await sleep(300); await p.still(); await b.click(own); for (const s of ['Подмести двор', 'Полить грядку']) { await b.type(s); await b.key('Enter'); await sleep(250); }

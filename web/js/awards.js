@@ -4,16 +4,19 @@ import { $, calm, clamp, easeInOut, easeOut, el, emit, lerp, on, typing } from '
 import { icon } from './icons.js';
 import { play } from './sound.js';
 import { FRAMES, Medal, strip } from './medal.js';
+import { moving } from './scene.js';
 
 /** Все сроки и размеры большой ачивки, миллисекунды и точки. Описание — в docs/ACHIEVEMENTS.md. */
-export const SCENE = { slab: [80, 420], rise: 900, fall: 1220, turns: 3, big: 96, coin: 47, from: 250, rate: 120, burst: 90, gravity: 620, drag: 1.1, hold: 9000 };
+export const SCENE = { slab: [80, 420], rise: 900, fall: 1220, turns: 3, big: 96, coin: 47, from: 250, rate: 120, burst: 90, gravity: 620, drag: 1.1, hold: 9000, grace: 350 };
 const queue = []; let now = null, typed = 0;
 addEventListener('keydown', () => { typed = Date.now(); }, true);
 on('got', a => { if (!S.settings) return; const big = a.tier === 3 && S.settings.award.center; if (!big && !S.settings.award.corner) return; queue.push(a); pump(); });
-/** По одной за раз. Большая ждёт, пока человек допишет. */
+/** Человек пишет, занят другим окном или на карте что-то летит: большой ачивке не время. */
+const busy = () => Date.now() - typed < 1500 || document.hidden || document.querySelector('dialog[open]') || moving();
+/** По одной за раз. */
 function pump() {
   if (now || !queue.length) return; const a = queue[0], big = a.tier === 3 && S.settings.award.center;
-  if (big && (Date.now() - typed < 1500 || document.hidden || document.querySelector('dialog[open]'))) { setTimeout(pump, 500); return; }
+  if (big && busy()) { setTimeout(pump, 300); return; }
   queue.shift(); now = a; (big ? centre : corner)(a, () => { now = null; setTimeout(pump, 180); });
 }
 export const show = a => { queue.push(a); pump(); };
@@ -27,24 +30,26 @@ function corner(a, done) {
 }
 
 // ---------------------------------------------------------------- посреди экрана
+const frames = n => new Promise(r => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
 async function centre(a, done) {
-  const cv = el('canvas'), m = new Medal(cv); await m.ready();
+  const cv = el('canvas'), m = new Medal(cv), size = () => { m.size(innerWidth, innerHeight, Math.min(1.5, devicePixelRatio || 1)); }; await m.ready();
   const press = el('div.press', {}, icon(a.icon, 58)), title = el('b', {}, a.title), text = el('span', {}, a.text), slab = el('div.slab', {}, press, el('div', {}, title, text));
-  const box = el('div.award', { role: 'dialog', 'aria-label': `Ачивка: ${a.title}. ${a.text}`, onpointerdown: e => { e.preventDefault(); click(); } }, slab, cv); document.body.append(box);
-  const sparks = [], quiet = calm(), t0 = performance.now(), stops = []; let last = t0, shift = 0, landed = false, over = false, raf = 0, hold = 0;
-  const size = () => { m.size(innerWidth, innerHeight, Math.min(1.5, devicePixelRatio || 1)); }; size(); addEventListener('resize', size); m.icon(a.icon);
+  const box = el('div.award.prep', { role: 'dialog', 'aria-label': `Ачивка: ${a.title}. ${a.text}`, onpointerdown: e => { e.preventDefault(); click(); } }, slab, cv); document.body.append(box); addEventListener('resize', size); size(); m.icon(a.icon);
+  await m.warm(async () => { for (const on of [0.1, 0.5, 1]) { slab.style.setProperty('--on', on); await frames(2); } slab.style.setProperty('--on', 0); });
+  do await new Promise(r => setTimeout(r, 60)); while (busy()); box.classList.remove('prep');                       // всё нарисовано один раз невидимым, теперь сцена пойдёт без заминок
+  const sparks = [], quiet = calm(), t0 = performance.now(), stops = []; let last = t0, shift = 0, landed = false, over = false, raf = 0, hold = 0, soft = 0;
   const S0 = SCENE, target = () => { const r = press.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
   let home = target(); const mid = [innerWidth / 2, innerHeight / 2];
   const spark = (x, y, v, up, n) => { for (let i = 0; i < n; i++) { const th = Math.random() * Math.PI * 2, s = v * (0.35 + Math.random()); sparks.push({ x, y, vx: Math.cos(th) * s, vy: Math.sin(th) * s - up, age: 0, life: 0.55 + Math.random() * 0.95, r: 4.5 + Math.random() ** 2 * 8, seed: Math.random() }); } };
   const land = () => { if (landed) return; landed = true; slab.style.setProperty('--on', 1); home = target(); stops.splice(0).forEach(f => f(60)); play('land'); play('sparks', { vol: 0.8 }); if (!quiet) { spark(home[0], home[1], 330, 130, S0.burst); slab.classList.add('hit'); } slab.classList.add('told'); hold = setTimeout(close, S0.hold); };
   const close = () => { if (over) return; over = true; clearTimeout(hold); stops.forEach(f => f(80)); box.classList.add('gone'); setTimeout(() => { cancelAnimationFrame(raf); removeEventListener('resize', size); m.end(); box.remove(); done(); }, 260); };
-  const click = () => { const t = performance.now() - t0 + shift; if (!landed) { shift += S0.fall - t; land(); } else close(); };            // первый щелчок досматривает за тебя, второй убирает
+  const click = () => { const t = performance.now() - t0 + shift; if (!landed) { shift += S0.fall - t; land(); } else if (performance.now() - soft < S0.grace) soft = 0; else close(); };            // первый щелчок досматривает за тебя, второй убирает; щелчок сразу после посадки хотел досмотреть, а не убрать
   now.click = click;
   if (quiet) { shift = S0.fall; land(); } else { play('rise').then(f => stops.push(f)); setTimeout(() => !landed && play('spin').then(f => (landed ? f(1) : stops.push(f))), 140); }
   const frame = t => {
     const dt = Math.min(0.04, (t - last) / 1000), ms = t - t0 + shift; last = t;
     slab.style.setProperty('--on', easeOut(clamp((ms - S0.slab[0]) / (S0.slab[1] - S0.slab[0]))));
-    if (!landed && ms >= S0.fall) land();
+    if (!landed && ms >= S0.fall) { land(); soft = performance.now(); }
     const up = easeOut(clamp(ms / S0.rise)), fall = clamp((ms - S0.rise) / (S0.fall - S0.rise)), f2 = fall * fall, x = lerp(mid[0], home[0], easeInOut(fall)), y = lerp(lerp(mid[1] + S0.from, mid[1] - 26, up), home[1], f2), r = lerp(lerp(8, S0.big, easeOut(clamp(ms / 520))), S0.coin, f2);
     const spin = clamp(ms / S0.fall), turn = landed ? 0 : (1 - (1 - spin) ** 2.1) * S0.turns * Math.PI * 2, tilt = landed ? 0 : 0.28 * (1 - f2), since = (ms - S0.fall) / 1000;
     m.clear();

@@ -54,10 +54,20 @@ export function grow(id, m) {
   D.add({ id: nid, parent: id, mark: m });
   const n = node(nid); if (!n) return;
   focus(n.f); if (!n.body) port?.classList.remove('used');
-  const r = rect(n, true), d = dir(); if (d > 0) r.r += 120; else r.l -= 120; r.t -= 30; r.b += 60; reveal(r);
+  const r = rect(n, true), d = dir(); if (d > 0) r.r += 210; else r.l -= 210; r.t -= 30; r.b += 60; reveal(r);       // с текстом пузырь вырастет до трёхсот точек
   emit('marked', { id: nid, mark: m });
 }
 on('regrow', n => { const p = portOf(n.up, get(n.id)?.mark); if (!p) return; p.classList.remove('used'); p.classList.add('regrow'); p.addEventListener('animationend', () => p.classList.remove('regrow'), { once: true }); });
+
+/** Чьих вариантов ждёт человек: когда они вырастут, карта подвинется к ним. Сам взялся за карту — больше не двигаем. */
+let asked = null;
+export const free = () => { asked = null; };
+function meet(m) {
+  if (!m || m.id !== asked || !m.list?.length) return; if (!m.busy) asked = null;
+  if (m.id === view.open) return show(m.id);
+  const all = [...nodes.values()].filter(n => n.type === 'ghost' && n.of === m.id).map(n => rect(n, true)), n = node(m.id); if (!all.length || !n) return; const a = rect(n, true);
+  reveal({ l: Math.min(a.l, ...all.map(r => r.l)), r: Math.max(a.r, ...all.map(r => r.r)), t: Math.min(a.t, ...all.map(r => r.t)), b: Math.max(a.b, ...all.map(r => r.b)) });
+}
 
 /** Запись закончена: короткое остаётся фразой, длинное прячется под «подробнее». */
 export function commit(id, { quiet = false } = {}) {
@@ -65,7 +75,7 @@ export function commit(id, { quiet = false } = {}) {
   view.drafts.delete(id); D.flush();
   const b = get(id); if (!b) return;
   sync();
-  if (d.raw.trim() && !quiet) { flash('t:' + id, rgb(MARK[b.mark].color), 0.9); if (b.mark === 'stuck') tell('ways', { id }); }
+  if (d.raw.trim() && !quiet) { flash('t:' + id, rgb(MARK[b.mark].color), 0.9); if (b.mark === 'stuck') { asked = id; tell('ways', { id }); } }
   if (view.open && !quiet) show(view.open);
   emit('committed', { id, raw: d.raw });
 }
@@ -103,7 +113,7 @@ function take(n) {
   play('take'); t.send(); emit('added', { id: t.id, root: false });
 }
 let rolled = 0;
-export function dice(id, hint = '') { if (Date.now() - rolled < 250) return; rolled = Date.now(); play('roll'); tell('ways', { id, hint }); emit('rolled', id); }
+export function dice(id, hint = '') { if (Date.now() - rolled < 250) return; rolled = Date.now(); asked = id; play('roll'); tell('ways', { id, hint }); emit('rolled', id); }
 
 export function remove(id) {
   const b = get(id); if (!b) return; const up = b.parent; commitAll();
@@ -121,7 +131,7 @@ on('write', ({ id, ...set }) => { const b = get(id); if (!b) return; if (b.own &
 on('wrote', () => D.flush());
 on('pics', ({ id, add = [], del }) => { const b = get(id); if (!b) return; D.edit(id, { pics: [...new Set([...b.pics, ...add])].filter(p => p !== del) }); sync(); });
 on('blocks', d => { if (view.open && !get(view.open)) view.open = null; for (const id of view.drafts.keys()) if (!get(id)) view.drafts.delete(id); refresh(d); sync(); });
-on('ghosts', () => sync()); on('links', d => { if (d?.rename) emit('renamed', d.rename); sync(); }); on('time', () => { if (S.settings.view.counters) sync(); });
+on('ghosts', m => { sync(); meet(m); }); for (const e of ['opened', 'closed', 'marked']) on(e, free); on('links', d => { if (d?.rename) emit('renamed', d.rename); sync(); }); on('time', () => { if (S.settings.view.counters) sync(); });
 /** Текст пришёл с сервера, а поле открыто: обновить, если в нём сейчас не пишут. */
 function refresh(d) {
   if (!d?.server) return;

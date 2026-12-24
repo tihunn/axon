@@ -6,9 +6,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { freePort } from './chrome.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), sleep = ms => new Promise(r => setTimeout(r, ms));
-const data = fs.mkdtempSync(path.join(os.tmpdir(), 'axon-s-')), port = 6100 + Math.floor(Math.random() * 3000), url = `http://127.0.0.1:${port}`;
+const data = fs.mkdtempSync(path.join(os.tmpdir(), 'axon-s-')), port = await freePort(), url = `http://127.0.0.1:${port}`;
 const up = (env = {}) => spawn(process.execPath, [path.join(here, '..', 'server.mjs')], { env: { ...process.env, AXON_DATA: data, AXON_PORT: String(port), AXON_ALONE: '20000', AXON_FAKE: path.join(here, 'fake.mjs'), AXON_FAKE_MS: '2', ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
 const alive = async () => { for (let i = 0; i < 100; i++) { try { if ((await fetch(url + '/api/ping')).ok) return; } catch { await sleep(40); } } throw new Error('сервер не поднялся'); };
 const post = async (op, body = {}, head = {}) => { const r = await fetch(`${url}/api/${op}`, { method: 'POST', headers: { 'x-axon': '1', ...head }, body: Buffer.isBuffer(body) ? body : JSON.stringify(body) }); return { code: r.status, ...(await r.json()) }; };
